@@ -53,6 +53,8 @@ details{margin:10px 0;background:var(--card);border:1px solid var(--line);border
 summary{cursor:pointer;font-weight:600;padding:8px 0;display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center}
 summary progress{height:8px}details .card{box-shadow:none;background:transparent;border:1px solid var(--line)}
 h2 small{font-size:14px;font-weight:400}nav h3 small,nav button small{opacity:.7;font-weight:400}
+button.star{margin-left:auto;border:0;background:none;padding:0 4px;font-size:20px;line-height:1;color:var(--mut);flex:none}
+button.star.on{color:#f59e0b}
 </style>
 </head>
 <body>
@@ -60,6 +62,7 @@ h2 small{font-size:14px;font-weight:400}nav h3 small,nav button small{opacity:.7
   <h1>🌿 Physical Limits to Cross</h1>
   <span class="mut">Male · 37 · 172 cm · 116 kg · <span id="count"></span></span>
   <input id="q" type="search" placeholder="Search…">
+  <button id="starF">★ Starred</button>
   <button id="hide">Hide completed</button>
 </header>
 <div class="layout">
@@ -180,6 +183,7 @@ const IC={"Weight & Body":"⚖️","Walking":"🚶","Running":"🏃","Cycling & 
 const LI=["🌱","🌿","🌳","⚡","🏆"];
 const $=id=>document.getElementById(id);
 const S=JSON.parse(localStorage.getItem("pl2")||"{}");
+const ST=JSON.parse(localStorage.getItem("pl2s")||"{}");let starOnly=false;
 let fl="all",fc="all",fg="all",hide=false,q="";
 const O=new Set();
 const GR={"🫀 Body & Health":["Weight & Body","Health Numbers"],"🏃 Cardio & Endurance":["Walking","Running","Cycling & Swimming"],"💪 Strength":["Weight Training","Bodyweight Training","Strength"],"🧘 Flexibility & Mind":["Yoga","Core & Flexibility","Mind & Habits"],"🏅 Sports & Skills":["Badminton","Sports & Skills"],"🥗 Food & Recovery":["Fasting & Food","Sleep & Recovery"],"🔥 Daily Challenges":["Daily Reps (Challenges)"]};
@@ -193,12 +197,12 @@ function draw(){
  $("catF").innerHTML=`<button data-g="all" class="${fg=="all"&&fc=="all"?"on":""}">All categories</button>`+Object.entries(GR).map(([g,cs])=>{const [d,n]=cnt(i=>cs.includes(i.c));
   return `<h3 data-g="${g}" style="cursor:pointer">${g} <small>${d}/${n}</small></h3>`+cs.map(c=>{const [d,n]=cnt(i=>i.c==c);
    return `<button data-v="${esc(c)}" class="${fc==c?"on":""}">${IC[c]||""} ${c} <small>${d}/${n}</small></button>`}).join("")}).join("");
- $("hide").className=hide?"on":"";
- const ok=i=>(fl=="all"||i.l==fl)&&(fc=="all"||i.c==fc)&&(fg=="all"||GR[fg].includes(i.c))&&(!hide||!S[i.k])&&i.t.toLowerCase().includes(q);
+ $("hide").className=hide?"on":"";$("starF").className=starOnly?"on":"";$("starF").textContent="★ Starred ("+Object.values(ST).filter(Boolean).length+")";
+ const ok=i=>(fl=="all"||i.l==fl)&&(fc=="all"||i.c==fc)&&(fg=="all"||GR[fg].includes(i.c))&&(!hide||!S[i.k])&&(!starOnly||ST[i.k])&&i.t.toLowerCase().includes(q);
  const vis=items.filter(ok),force=fc!="all"||q;
  const body=Object.entries(GR).map(([g,cs])=>{
   const cats=cs.map(c=>{const v=vis.filter(i=>i.c==c);if(!v.length)return"";const [d,n]=cnt(i=>i.c==c);
-   const lv=[0,1,2,3,4].map(l=>{const a=v.filter(i=>i.l==l);return a.length?`<div class="card"><b>${LI[l]} Level ${l+1} · ${LV[l]}</b>`+a.map(i=>`<label class="${S[i.k]?"done":""}"><input type="checkbox" data-k="${esc(i.k)}" ${S[i.k]?"checked":""}><span>${i.t}</span></label>`).join("")+"</div>":""}).join("");
+   const lv=[0,1,2,3,4].map(l=>{const a=v.filter(i=>i.l==l);return a.length?`<div class="card"><b>${LI[l]} Level ${l+1} · ${LV[l]}</b>`+a.map(i=>`<label class="${S[i.k]?"done":""}"><input type="checkbox" data-k="${esc(i.k)}" ${S[i.k]?"checked":""}><span>${i.t}</span><button class="star ${ST[i.k]?"on":""}" data-s="${esc(i.k)}" title="Star this">${ST[i.k]?"★":"☆"}</button></label>`).join("")+"</div>":""}).join("");
    return `<details data-c="${esc(c)}" ${force||O.has(c)?"open":""}><summary>${IC[c]||""} ${c}<span class="mut"> ${d}/${n}</span><progress max="${n}" value="${d}"></progress></summary>${lv}</details>`}).join("");
   if(!cats)return"";const [d,n]=cnt(i=>cs.includes(i.c));
   return `<h2>${g} <small class="mut">${d}/${n}</small></h2>${cats}`}).join("");
@@ -221,6 +225,9 @@ $("lvF").onclick=e=>{const v=e.target.dataset.v;if(v!=null){fl=v;draw()}};
 $("catF").onclick=e=>{const t=e.target.closest("[data-g],[data-v]");if(!t)return;
  if(t.dataset.g){fg=t.dataset.g;fc="all"}else{fc=t.dataset.v;fg="all"}draw()};
 $("app").addEventListener("toggle",e=>{const c=e.target.dataset?.c;if(c)e.target.open?O.add(c):O.delete(c)},true);
+$("starF").onclick=()=>{starOnly=!starOnly;draw()};
+$("app").onclick=e=>{const b=e.target.closest(".star");if(!b)return;e.preventDefault();const k=b.dataset.s;ST[k]=!ST[k];localStorage.setItem("pl2s",JSON.stringify(ST));
+ if(starOnly)draw();else{b.textContent=ST[k]?"★":"☆";b.classList.toggle("on",ST[k]);$("starF").textContent="★ Starred ("+Object.values(ST).filter(Boolean).length+")"}};
 $("hide").onclick=()=>{hide=!hide;draw()};
 $("app").onchange=e=>{const k=e.target.dataset.k;if(k){S[k]=e.target.checked;localStorage.setItem("pl2",JSON.stringify(S));
  e.target.parentElement.classList.toggle("done",e.target.checked);stats()}};
