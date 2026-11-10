@@ -55,6 +55,10 @@ summary progress{height:8px}details .card{box-shadow:none;background:transparent
 h2 small{font-size:14px;font-weight:400}nav h3 small,nav button small{opacity:.7;font-weight:400}
 button.star{margin-left:auto;border:0;background:none;padding:0 4px;font-size:20px;line-height:1;color:var(--mut);flex:none}
 button.star.on{color:#f59e0b}
+#lf{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:8px 0}#lf label{display:block;border:0;padding:0;font-size:13px;color:var(--mut)}
+#lf input{width:100%;margin-top:2px}#lf button{grid-column:1/-1;color:#052e16;font-weight:600}
+#lh table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}#lh td,#lh th{padding:3px 4px;text-align:left;border-bottom:1px solid var(--line)}
+#lh .x{border:0;background:none;padding:0 4px;color:var(--mut)}.ok{color:#16a34a}.bad{color:#dc2626}.mid{color:#d97706}
 </style>
 </head>
 <body>
@@ -75,6 +79,18 @@ button.star.on{color:#f59e0b}
     <div class="card">
       <label style="border:0">Weight (kg) <input id="w" type="number" style="width:80px"></label>
       <div id="bmi"></div>
+    </div>
+    <div class="card" id="logc"><b>📋 Health log</b>
+      <form id="lf">
+        <label>Date<input name="d" type="date" required></label>
+        <label>Weight (kg)<input name="w" type="number" step="0.1" min="30" max="400"></label>
+        <label>Resting HR (bpm)<input name="hr" type="number" min="25" max="220"></label>
+        <label>BP systolic<input name="sy" type="number" min="60" max="260"></label>
+        <label>BP diastolic<input name="di" type="number" min="30" max="160"></label>
+        <label>Fasting sugar (mg/dL)<input name="su" type="number" min="30" max="600"></label>
+        <button class="on" type="submit">Save reading</button>
+      </form>
+      <div id="lh"></div>
     </div>
     <h3>Your levels</h3>
     <div class="lv" id="lv"></div>
@@ -232,6 +248,34 @@ $("hide").onclick=()=>{hide=!hide;draw()};
 $("app").onchange=e=>{const k=e.target.dataset.k;if(k){S[k]=e.target.checked;localStorage.setItem("pl2",JSON.stringify(S));
  e.target.parentElement.classList.toggle("done",e.target.checked);stats()}};
 draw();
+// ---- health log ----
+let LOG=JSON.parse(localStorage.getItem("pl2log")||"[]");
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const last=k=>[...LOG].reverse().find(e=>e[k]!=null);
+const bpC=(a,b)=>a>=140||b>=90?["bad","High — see a doctor"]:a>=130||b>=80?["mid","Elevated"]:["ok","Normal"];
+const suC=v=>v>=126?["bad","High — see a doctor"]:v>=100?["mid","Pre-diabetic range"]:["ok","Normal"];
+const hrC=v=>v>100?["bad","Above 100"]:v>=60?["ok","Normal"]:v>=40?["ok","Athletic/low"]:["mid","Very low"];
+function drawLog(){
+ const w=last("w"),hr=last("hr"),bp=last("sy"),su=last("su"),first=LOG.find(e=>e.w!=null);
+ const L=[];
+ if(w)L.push(`⚖️ <b>${w.w} kg</b>${first&&first!==w?` <span class="mut">(${(w.w-first.w>0?"+":"")}${(w.w-first.w).toFixed(1)} since ${first.d})</span>`:""}`);
+ if(hr){const[c,t]=hrC(hr.hr);L.push(`❤️ <b>${hr.hr} bpm</b> <span class="${c}">${t}</span>`)}
+ if(bp){const[c,t]=bpC(bp.sy,bp.di);L.push(`🩸 <b>${bp.sy}/${bp.di}</b> <span class="${c}">${t}</span>`)}
+ if(su){const[c,t]=suC(su.su);L.push(`🍬 <b>${su.su} mg/dL</b> <span class="${c}">${t}</span>`)}
+ const rows=[...LOG].reverse().slice(0,10).map(e=>`<tr><td>${e.d.slice(5)}</td><td>${e.w??"–"}</td><td>${e.hr??"–"}</td><td>${e.sy!=null?e.sy+"/"+e.di:"–"}</td><td>${e.su??"–"}</td><td><button class="x" data-del="${e.id}" title="Delete">×</button></td></tr>`).join("");
+ $("lh").innerHTML=(L.length?`<p>${L.join("<br>")}</p>`:'<p class="mut">No readings yet.</p>')+(rows?`<table><tr><th>Date</th><th>kg</th><th>HR</th><th>BP</th><th>Sugar</th><th></th></tr>${rows}</table><small class="mut">Last 10 shown. Sugar in mg/dL. Hints are general, not a diagnosis.</small>`:"");
+}
+$("lf").d.value=today();
+$("lf").onsubmit=e=>{e.preventDefault();const f=e.target,n=k=>f[k].value===""?null:+f[k].value;
+ const r={id:Date.now(),d:f.d.value,w:n("w"),hr:n("hr"),sy:n("sy"),di:n("di"),su:n("su")};
+ if(r.w==null&&r.hr==null&&r.sy==null&&r.su==null)return;
+ if((r.sy==null)!=(r.di==null)){alert("Enter both BP numbers");return}
+ LOG.push(r);LOG.sort((a,b)=>a.d.localeCompare(b.d)||a.id-b.id);localStorage.setItem("pl2log",JSON.stringify(LOG));
+ if(r.w!=null){$("w").value=last("w").w;stats()}
+ ["w","hr","sy","di","su"].forEach(k=>f[k].value="");drawLog()};
+$("lh").onclick=e=>{const id=e.target.dataset.del;if(!id)return;LOG=LOG.filter(x=>x.id!=id);localStorage.setItem("pl2log",JSON.stringify(LOG));drawLog()};
+if(last("w"))$("w").value=last("w").w;
+drawLog();stats();
 </script>
 </body>
 </html>
